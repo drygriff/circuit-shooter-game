@@ -1,0 +1,25 @@
+{
+  "name": "deadcircuit",
+  "version": "0.5.1",
+  "description": "An endless 3D city survival roguelike.",
+  "scripts": {
+    "test": "node --test sim.test.js telemetry.test.js",
+    "build": "node build.js",
+    "start": "node build.js --serve",
+    "check": "npm run build && node browser-check.js",
+    "balance": "node report.mjs runs ../../Builds/Web/DeadCircuit/0.5.0/runs ../../Builds/Web/DeadCircuit/0.5.1/runs",
+    "pages": "node build.js --pages"
+  },
+  "type": "module",
+  "dependencies": {
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3"
+  }
+}
