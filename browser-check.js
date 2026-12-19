@@ -42,6 +42,14 @@ try {
   page.setDefaultTimeout(8000)
   const snap = async (n) => page.screenshot({ path: 'qa/' + n + '.jpg', quality: 90 })
   await page.click('#guide')
+  await page.click('#catalog')
+  await snap('index')
+  if ((await page.locator('#entries article').count()) !== 24) throw Error('Equipment index incomplete')
+  await page.click('[data-list="Mod"]')
+  if ((await page.locator('#entries article').count()) !== 40) throw Error('Mod index incomplete')
+  await page.fill('#filter', 'Scavenger')
+  await page.waitForSelector('#entries article:only-child')
+  await page.keyboard.press('Escape')
   await page.click('#back')
   await page.click('#start')
   await page.mouse.move(1100, 360)
@@ -58,8 +66,10 @@ try {
     test.g.centres.some((a) => a.s.id === 'rifle' && Math.cos(a.angle) < -0.95),
   )
   await page.mouse.up()
+  await page.keyboard.down('KeyD')
   await page.keyboard.press('Shift')
   await page.waitForFunction(() => test.g.loadout.items.get('dash').cd > 0)
+  await page.keyboard.up('KeyD')
   await page.evaluate(() => (test.g.p.xp = 9))
   const lane = (i) => '[data-lane="' + i + '"]'
   const part = (id) => '[data-part="' + id + '"]'
@@ -93,7 +103,7 @@ try {
   if ((await page.evaluate(() => test.g.time)) !== frozen) throw Error('Picking or rearranging resumed time')
   await page.click('#resume')
   await page.evaluate(() => {
-    test.g.p.level = 7
+    test.g.p.level = 4
     test.g.p.xp = test.g.p.need
   })
   await page.waitForSelector('.salvage')
@@ -101,6 +111,17 @@ try {
   await page.waitForSelector('.salvage')
   await page.mouse.move(1, 1)
   await snap('fit')
+  await page.setViewportSize({ width: 360, height: 800 })
+  await snap('mobile-fit')
+  if (
+    await page.evaluate(() =>
+      [...document.querySelectorAll('.offers .part,#skip')].some(
+        (b) => b.getBoundingClientRect().right > innerWidth,
+      ),
+    )
+  )
+    throw Error('Salvage clips on a small phone')
+  await page.setViewportSize({ width: 1280, height: 720 })
   await drag('.offers .machine', lane(2))
   await page.waitForSelector('#resume')
   await page.click('[data-bind="1"].auto-key')
@@ -126,9 +147,9 @@ try {
   await page.evaluate(() => {
     const l = test.g.loadout
     if (l.items.size !== 3 || l.owners.size || test.g.p.hp !== 77) throw Error('Invalid skip result')
-    if (!l.items.has('relay')) l.add('relay', 2)
-    l.install('arc', 'relay')
-    l.install('amp', 'dash')
+    if (!l.items.has('stride')) l.add('stride', 2)
+    l.install('arc', 'stride')
+    l.install('sprint', 'dash')
     l.install('gravity', 'dash')
     for (const id of ['fan', 'echo', 'burst', 'nova', 'rapid']) l.install(id, 'rifle')
   })
@@ -137,7 +158,7 @@ try {
   await page.hover('.sleep')
   await snap('loadout')
   await drag(part('burst'), lane(2))
-  await page.waitForFunction(() => test.g.loadout.items.get('relay').spec.active.has('arc'))
+  await page.waitForFunction(() => test.g.loadout.items.get('stride').spec.active.has('arc'))
   await page.waitForFunction(() => test.g.loadout.items.get('rifle').spec.heat === 15)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.mouse.move(1, 1)
@@ -160,6 +181,14 @@ try {
     for (let i = 0; i < 30; i++)
       g.spawn(['spider', 'ram', 'hound', 'drone', 'walker'][i % 5], 7 + Math.random() * 9)
   })
+  await page.evaluate(() => {
+    const g = test.g
+    g.loadout.unlock(23)
+    for (const id of ['bomb', 'coil', 'sentry']) g.loadout.add(id)
+    g.spawn('mortarBot', 6, 0)
+    g.spawn('warden', 7, Math.PI)
+  })
+  await page.waitForFunction(() => test.g.centres.some((a) => a.s.id === 'coil'))
   await page.keyboard.press('Space')
   await snap('action')
   console.log(
@@ -188,6 +217,8 @@ try {
   await snap('eight')
   await page.click('#resume')
   await page.evaluate(() => (test.g.p.hp = 0))
+  await page.click('.recap summary')
+  await page.waitForSelector('.recap td')
   await page.click('#retry')
   await page.waitForFunction(
     () => test.g.loadout.items.get('rifle').auto && !test.g.loadout.items.get('dash').auto,

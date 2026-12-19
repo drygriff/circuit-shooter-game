@@ -69,7 +69,14 @@ export function serve(game, dir = path.join(directory, 'runs'), port = 5173, ope
       reply(error instanceof SyntaxError ? 400 : 500)
     }
   })
-  server.listen(port, '127.0.0.1', () => {
+  function retryBusyPort(error) {
+    if (error.code !== 'EADDRINUSE') throw error
+    console.log('Port 5173 is busy. Using an available local port instead.')
+    server.listen(0, '127.0.0.1')
+  }
+  if (port === 5173) server.once('error', retryBusyPort)
+  server.once('listening', () => {
+    server.off('error', retryBusyPort)
     origin = 'http://127.0.0.1:' + server.address().port
     console.log(
       'Dead Circuit ' + origin + '\nLocal run folder: ' + dir + '\nKeep this window open while playing.',
@@ -77,6 +84,7 @@ export function serve(game, dir = path.join(directory, 'runs'), port = 5173, ope
     if (open && process.platform === 'win32')
       execFile('explorer.exe', [origin], { windowsHide: true }, () => {})
   })
+  server.listen(port, '127.0.0.1')
   return server
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

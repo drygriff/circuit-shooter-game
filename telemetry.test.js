@@ -204,3 +204,27 @@ test('zero damage, misses and harmless enemy exposure count in the report', () =
   assert.equal(groups['wave 1 / attack drone.bolt'].landedPerMinute.median, 0)
   assert.equal(groups['wave 1 / rifle manual / build burst'].damagePerSecond.median, 10)
 })
+
+test('deployables, delayed charges and pickup effects retain distinct credit', () => {
+  const stats = new RunStats()
+  const g = new Run(undefined, stats)
+  g.bots.length = 0
+  const l = g.loadout
+  l.unlock(5)
+  l.add('coil')
+  l.install('harvest', 'coil')
+  for (const key of ['static', 'backblast', 'vac']) l.install(key, 'rifle')
+  g.chips.push({ x: -7, z: 0, value: 1, life: 10 })
+  g.spawn('spider', 5, Math.PI)
+  g.spawn('warden', 3, 0)
+  for (let i = 0; i < 40; i++) g.step(dt, { x: 0, z: 0, aim: 0 })
+  const rows = stats.data.builds
+  const coil = rows.find((b) => b.gear === 'coil'),
+    gun = rows.find((b) => b.gear === 'rifle')
+  assert.ok(coil.components.turret.damage > 0)
+  assert.equal(coil.harvestChips, 1)
+  assert.equal(gun.vacChips, 1)
+  assert.ok(gun.components.static.damage > 0 && gun.components.backblast.damage > 0)
+  close(sum(rows, 'damage'), stats.current.damage)
+  for (const r of rows) close(sum(Object.values(r.components), 'damage'), r.damage)
+})

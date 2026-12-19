@@ -33,6 +33,6 @@ if (process.argv.includes('--pages')) {
   fs.copyFileSync(out + '/Dead Circuit.html', 'index.html')
   fs.copyFileSync(out + '/LICENSES.txt', 'LICENSES.txt')
 }
-for (const file of ['server.mjs', 'Play and Log.cmd', 'report.mjs', 'BALANCE.md'])
+for (const file of ['server.mjs', 'Play and Log.cmd', 'report.mjs', 'BALANCE.md', 'PATCH.md'])
   fs.copyFileSync(file, out + '/' + file)
 if (process.argv.includes('--serve')) serve(bundle)

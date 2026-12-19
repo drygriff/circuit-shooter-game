@@ -33,16 +33,16 @@ test('manual, held and automatic modes all track cursor, and only held and autom
 })
 test('dormant mods activate in dependency order, even after transferring between items', () => {
   const l = new Loadout()
-  l.add('relay', 0)
-  for (const key of ['wide', 'nova', 'arc']) l.install(key, 'relay')
-  const item = l.items.get('relay')
+  l.add('stride', 0)
+  for (const key of ['wide', 'nova', 'arc']) l.install(key, 'stride')
+  const item = l.items.get('stride')
   assert.equal(item.spec.active.size, 0)
-  l.install('halo', 'relay')
+  l.install('halo', 'stride')
   assert.equal(item.spec.active.size, 4)
   l.install('halo', 'dash')
   assert.equal(item.spec.active.size, 0)
   assert.equal(l.items.get('dash').spec.active.size, 1)
-  assert.equal(compile('relay', ['amp', 'jet']).active.size, 2)
+  assert.equal(compile('relay', ['arc']).active.size, 1)
 })
 test('in-flight rounds keep their mods, swaps preserve cooldown and slot controls', () => {
   const g = empty(),
@@ -80,7 +80,7 @@ test('burst impacts happen on the street at a hit and a dash landing, never at t
   }
   assert.ok(h.fx.some((f) => f.r === 3 && f.x > 5))
 })
-test('aura damage follows projectile and a non-damaging decoy can drive lightning', () => {
+test('aura damage follows projectile and a decoy can drive lightning', () => {
   const g = empty()
   const e = g.spawn('walker', 8, 0)
   e.z = 1.6
@@ -113,8 +113,8 @@ test('drafts progressively unlock slots, pause time and exclude owned rewards', 
     assert.ok(g.pick(pick, emptySlot < 0 ? 0 : emptySlot))
     assert.equal(l.items.size, l.slots.length)
     for (const owner of l.owners.values()) assert.ok(l.items.has(owner))
-    if (g.p.level === 7) assert.equal(l.slots.length, 2)
-    if (g.p.level === 15) assert.equal(l.slots.length, 3)
+    if (g.p.level === 4) assert.equal(l.slots.length, 2)
+    if (g.p.level === 9) assert.equal(l.slots.length, 3)
   }
 })
 test('new slots offer equipment and two mods, invalid drops do nothing and skipping repairs once', () => {
@@ -123,7 +123,7 @@ test('new slots offer equipment and two mods, invalid drops do nothing and skipp
   g.choices = l.draft(8)
   const offered = g.choices.slice()
   assert.equal(offered.filter((k) => k.type === 'Mod').length, 2)
-  assert.equal(new Set(offered.map((k) => k.id)).size, 3)
+  assert.equal(new Set(offered.map((k) => k.id)).size, 4)
   assert.equal(
     g.pick(
       offered.findIndex((k) => k.type === 'Mod'),
@@ -264,20 +264,20 @@ test('sustained rate matches the heat preview at fixed simulation steps', () => 
 })
 test('dormant mods only generate heat when their effects become available', () => {
   const l = new Loadout()
-  l.add('relay', 1)
-  for (const k of ['arc', 'frost', 'bounce', 'heavy', 'nova']) l.install(k, 'relay')
-  const relay = l.items.get('relay')
-  assert.equal(relay.spec.heat, 0)
-  l.install('halo', 'relay')
-  assert.equal(relay.spec.heat, 60)
+  l.add('stride', 1)
+  for (const k of ['arc', 'frost', 'bounce', 'heavy', 'nova']) l.install(k, 'stride')
+  const stride = l.items.get('stride')
+  assert.equal(stride.spec.heat, 0)
+  l.install('halo', 'stride')
+  assert.equal(stride.spec.heat, 60)
   l.discard('halo')
-  assert.equal(relay.spec.heat, 0)
+  assert.equal(stride.spec.heat, 0)
 })
-test('pickup defaults reset on replacement and retry, with manual movement gear', () => {
+test('pickup defaults reset on replacement and retry, with manual Dash', () => {
   for (const gear of equipment) {
     const l = new Loadout()
     if (!l.items.has(gear.id)) l.add(gear.id, 0)
-    assert.equal(l.items.get(gear.id).auto, !['dash', 'stride'].includes(gear.id))
+    assert.equal(l.items.get(gear.id).auto, gear.id !== 'dash')
   }
   const l = new Loadout()
   l.setAuto('rifle', false)
@@ -287,4 +287,153 @@ test('pickup defaults reset on replacement and retry, with manual movement gear'
   l.add('saw', 1)
   l.add('rifle', 1)
   assert.equal(l.items.get('rifle').auto, true)
+})
+
+test('aim does not move the player and boosts require directional input', () => {
+  for (const id of ['rifle', 'scatter', 'disc', 'dash', 'stride']) {
+    const g = empty(),
+      l = g.loadout
+    if (!l.items.has(id)) l.add(id, 0)
+    l.setAuto(id, true)
+    for (let i = 0; i < 80; i++) {
+      g.move(dt, { ...idle, aim: i })
+      g.advance(dt)
+    }
+    assert.equal(g.p.x, 0)
+    assert.equal(g.p.z, 0)
+    if (l.items.get(id).spec.travel) {
+      assert.equal(l.items.get(id).cd, 0)
+      g.move(dt, { x: 1, z: 0, aim: Math.PI })
+      assert.ok(g.p.x > 0.1)
+    }
+  }
+  const g = empty()
+  g.activate(compile('stride', []), 0, 0)
+  g.move(dt, idle)
+  assert.equal(g.p.x, 0)
+})
+test('grenades land at cursor range with a hard cap and keep their original heading', () => {
+  for (const range of [5, 25]) {
+    const g = empty()
+    const target = g.spawn('walker', Math.min(14, range), 0)
+    g.reindex()
+    g.activate(compile('bomb', []), 0, 0, 1, null, 1, range)
+    g.p.x = -6
+    for (let i = 0; i < 32; i++) g.advance(dt)
+    assert.equal(target.hp, 60)
+    g.advance(dt)
+    assert.ok(target.hp <= 0)
+    assert.ok(Math.abs(g.fx.find((f) => f.r === 5).x - Math.min(14, range)) < 1e-6)
+  }
+})
+test('hologram screens close contact and bolts, then explodes; towers never lure', () => {
+  const g = empty(),
+    e = g.spawn('walker', 0.7, 0)
+  g.reindex()
+  g.activate(compile('relay', []), 0, 0)
+  g.bullets.push({ x: 1, z: 0, life: 1, enemy: true, vx: -10, vz: 0, power: 10 })
+  g.advance(dt)
+  g.enemies(dt)
+  g.projectiles(dt)
+  assert.equal(g.bullets.length, 0)
+  assert.equal(g.p.hp, 100)
+  for (let i = 1; i < 180; i++) g.advance(dt)
+  assert.ok(e.hp <= 0)
+  const h = empty()
+  for (let i = 1; i <= 4; i++) h.spawn('walker', i, 0)
+  h.reindex()
+  h.activate(compile('coil', []), 0, 0)
+  h.advance(dt)
+  assert.equal(h.bots.filter((b) => b.hp < 60).length, 3)
+  assert.ok(!h.centres[0].s.lure)
+})
+test('scavenger pulses from player once, harvest pulls only kills from the host', () => {
+  const g = empty()
+  g.chips.push({ x: 7, z: 0 }, { x: 15, z: 0 })
+  g.activate(compile('rifle', ['vac']), 0, 0)
+  for (let i = 0; i < 33; i++) g.advance(dt)
+  assert.deepEqual(
+    g.chips.map((c) => !!c.pull),
+    [true, false],
+  )
+  g.deal(compile('mine', ['harvest']), g.spawn('spider', 18, 0), 42)
+  assert.deepEqual(
+    g.chips.map((c) => !!c.pull),
+    [true, false, true],
+  )
+})
+test('fourth charge, time fuse and mark apply independently of later transfers', () => {
+  const g = empty(),
+    l = g.loadout
+  l.install('capacitor', 'rifle')
+  for (let i = 0; i < 4; i++) {
+    l.items.get('rifle').cd = 0
+    g.move(dt, idle)
+  }
+  assert.deepEqual(
+    g.centres.map((a) => a.power),
+    [29, 29, 29, 87],
+  )
+  const e = g.spawn('warden', 5, 0)
+  g.deal(compile('rifle', ['mark', 'static']), e, 100)
+  g.deal(compile('saw', []), e, 40)
+  assert.equal(e.hp, e.max - 150)
+  for (let i = 0; i < 25; i++) g.fields(dt)
+  assert.equal(e.hp, e.max - 150 - 55 * 1.25)
+})
+test('Warden telegraphs a radial volley, drops a repair cache and can be interrupted', () => {
+  const g = empty()
+  g.time = 60
+  g.populate(dt)
+  const e = g.bots.find((e) => e.type === 'warden')
+  assert.ok(e)
+  e.x = 7
+  e.z = 0
+  e.cd = 0
+  g.reindex()
+  g.enemies(dt)
+  assert.ok(e.phase > 0)
+  assert.equal(g.bullets.length, 0)
+  g.deal(compile('rifle', ['ambush']), e, 30)
+  assert.equal(e.hp, e.max - 90)
+  assert.equal(e.phase, 0)
+  e.cd = 0
+  for (let i = 0; i < 60; i++) g.enemies(dt)
+  assert.equal(g.bullets.filter((b) => b.source === 'warden.bolt').length, 10)
+  g.damage(e, e.hp)
+  assert.equal(g.chips[0].value, 24)
+  assert.equal(g.chips[0].heal, true)
+})
+test('new equipment and mod pools are reachable, with fresh compatible opening offers', () => {
+  const l = new Loadout(() => 0)
+  const first = l.draft(2),
+    next = l.draft(3)
+  assert.equal(first.filter((k) => k.type === 'Mod').length, 3)
+  assert.ok(next.every((k) => !first.includes(k)))
+  assert.equal(new Set([...equipment, ...mods].map((k) => k.id)).size, 64)
+  for (const mod of mods)
+    assert.ok(
+      equipment.some((e) => compile(e.id, [mod.id]).active.has(mod.id)),
+      mod.id,
+    )
+  assert.equal(compile('rifle', ['siphon', 'rapid', 'arc', 'fan', 'echo', 'mark']).heat, 0)
+})
+test('repeatable balance trials use live combat and never write play history', async () => {
+  const { range } = await import('./lab.js')
+  const first = range('spokes', [], 121, 'heavy')
+  assert.ok(first.dps > 0)
+  assert.deepEqual(range('coil', ['arc'], 123), range('coil', ['arc'], 123))
+})
+
+test('overlapping trails cannot stack a full radial volley at the muzzle', () => {
+  const g = empty()
+  const e = g.spawn('warden', 0, 0)
+  g.reindex()
+  const s = compile('spokes', ['trail', 'fan', 'rear'])
+  for (let i = 0; i < 72; i++) g.zone('fire', g.p, 1.5, { s, power: 20 })
+  g.fields(dt)
+  assert.equal(e.max - e.hp, 60)
+  g.time += 0.25
+  g.fields(0.25)
+  assert.equal(e.max - e.hp, 120)
 })

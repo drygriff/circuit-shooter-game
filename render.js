@@ -107,6 +107,7 @@ export class View {
   aim(p, mx, my) {
     this.ray.setFromCamera({ x: (mx / innerWidth) * 2 - 1, y: 1 - (my / innerHeight) * 2 }, this.camera)
     const v = this.ray.ray.intersectPlane(this.plane, new T.Vector3())
+    this.range = v ? hypot(v.z - p.z, v.x - p.x) : 10
     return v ? atan2(v.z - p.z, v.x - p.x) : null
   }
   draw(run, dt) {
@@ -192,6 +193,11 @@ export class View {
           }
       if (type === 'walker') legs(x, z, a, walk, 1.1, c)
       if (type === 'hound') for (let i of [-1, 1]) legs(x, z, a, i * walk, 0.93, c, i * 0.54)
+      if (e.marked > t) ring(x, z, e.r + 0.18, 0xf6db49)
+      if (type === 'warden') {
+        ring(x, z, 1.9, 0xffb32d)
+        ring(x, z, 0.76, 0xff6435, 2.42)
+      }
       const eye = car ? 1.82 : drone ? 0.92 : spider ? 0.78 : type === 'hound' ? 1.35 : 0.44
       aura(
         x + cos(a) * eye,
@@ -201,7 +207,14 @@ export class View {
         0xff1611,
       )
       if (e.phase > 0) {
-        const length = car ? 14 : 11
+        if (type === 'warden') {
+          for (let i = 0; i < 10; i++) {
+            const dir = a + (i * TAU) / 10
+            line(x, z, x + cos(dir) * 11, z + sin(dir) * 11, 0.115, 0.065, 0xff4b31)
+          }
+          continue
+        }
+        const length = car ? 14 : type === 'mortarBot' ? 18 : 11
         line(x, z, x + cos(a) * length, z + sin(a) * length, 0.13, car ? 0.17 : 0.067, 0xff3835)
         if (car) ring(x, z, 2.1, 0xff3322)
       }
@@ -214,13 +227,68 @@ export class View {
     for (const a of run.centres) {
       const { x, z, s, angle } = a,
         m = s.active
-      if (s.lure) hero(x, z, angle, true)
-      if (s.pathing === 'shot' && s.contact) {
-        const c = m.has('pierce') ? 0xff7744 : 0xffd553
-        put('box', x, 1.18, z, angle, m.has('pierce') ? 2.7 : 1.15, 0.11, 0.11, c)
+      if (s.lure) {
+        hero(x, z, angle, true)
+        ring(x, z, 1.8 * s.area, 0x4deeee)
+      }
+      if (s.turret) {
+        const dir = a.bearing ?? angle,
+          y = s.id === 'wing' ? 1.94 : 1.35
+        if (s.id !== 'wing') {
+          shadow(x, z, 2.6)
+          put('tower', x, 0, z, dir)
+        }
+        if (s.id === 'coil') {
+          for (let i = 0; i < 3; i++) ring(x, z, 0.62 - i * 0.07, 0x57fcff, y + i * 0.25)
+          put('gem', x, 1.83, z, t * 4, 0.56, 1.3, 0.56, 0xbcffff)
+          aura(x, 2, z, 2, 0x29efff)
+        } else {
+          put('box', x, y, z, dir, 1.04, 0.62, 0.95, 0x223545)
+          put('box', x, y + 0.32, z, dir, 0.67, 0.11, 0.84, 0xff7821)
+          put('box', x + cos(dir) * 0.75, y, z + sin(dir) * 0.75, dir, 1, 0.18, 0.3, 0xffdc75)
+          if (s.id === 'wing') ring(x, z, 0.81, 0x71fcff, y)
+        }
+      }
+      if (s.slow) ring(x, z, s.slow * s.area, 0x6dcfff)
+      if (s.pathing === 'lob' || s.pathing === 'target') {
+        const u = a.age / s.life
+        const d = s.pathing === 'lob' ? a.reach * (1 - u) : 0
+        const X = x + cos(angle) * d,
+          Z = z + sin(angle) * d
+        ring(X, Z, 0.86, 0xffdf6c)
+        ring(X, Z, s.radius * s.area * (1 - u), 0xffcb61)
+        const y = s.pathing === 'lob' ? 1 - u + 11 * u * (1 - u) : 9 * (1 - u)
+        put('gem', x, y, z, t * 5, 0.78, 0.9, 0.78, 0xff952a)
+        aura(x, y, z, 1.6, 0xffb546)
+      }
+      if (s.pathing === 'sweep') {
+        const X = x + cos(a.bearing) * s.reach,
+          Z = z + sin(a.bearing) * s.reach
+        line(x, z, X, Z, 1.16, 0.24, 0x53ecff)
+        line(x, z, X, Z, 1.27, 0.1, 0xe0ffff)
+        aura(X, 1.16, Z, 2.1, 0x58ecff)
+      }
+      if (s.detonate) {
+        put('gem', x, 1.2, z, angle, 1.65, 0.53, 0.53, 0xffec8a)
+        aura(x - cos(angle) * 0.62, 1.2, z - sin(angle) * 0.62, 1.8, 0xff650c)
+      }
+      if (s.pathing === 'shot' && s.contact && s.id !== 'cutter') {
+        const c =
+          s.id === 'torch' ? 0xff6d1f : s.id === 'rail' ? 0x6cfff6 : m.has('pierce') ? 0xff7744 : 0xffd553
+        put(
+          'box',
+          x,
+          1.18,
+          z,
+          angle,
+          s.id === 'rail' ? 3.5 : m.has('pierce') ? 2.7 : 1.15,
+          0.14,
+          s.id === 'torch' ? 0.8 : 0.14,
+          c,
+        )
         aura(x, 1.2, z, 1.27, c)
       }
-      if (s.pathing === 'orbit' || s.pathing === 'return') {
+      if (s.id === 'saw' || s.pathing === 'return' || s.id === 'cutter') {
         const c = s.pathing === 'orbit' ? 0x82daff : 0xff9944
         ring(x, z, 0.58, c, 0.9)
         for (let i = 0; i < 4; i++) put('box', x, 0.9, z, t * 11 + i * 0.785, 1.34, 0.12, 0.22, c)
@@ -231,7 +299,7 @@ export class View {
         put('box', x, 0.19, z, t, 0.63, 0.38, 0.63, 0xff7722)
       }
       if (s.guard) ring(x, z, 1.38, 0x6affff, 1)
-      if (s.pathing === 'self') ring(x, z, (s.radius * s.area * a.age) / s.life, 0x82daff)
+      if (s.pathing === 'self') ring(x, z, ((s.radius || s.pulse) * s.area * a.age) / s.life, 0x82daff)
       if (s.pull || m.has('gravity')) {
         const r = (s.pull || 4) * s.area
         put('spot', x, 0.07, z, 0, r * 1.8, 1, r * 1.8, 0x582baa)
@@ -261,6 +329,7 @@ export class View {
         put('spot', x, 0.08, z, 0, 7, 1, 7, 0xff1a16)
         for (const angle of [0.785, -0.785]) put('box', x, 0.1, z, angle, 1.3, 0.065, 0.15, 0xff3b21)
       }
+      if (kind === 'fuse') ring(x, z, 0.6, 0xffb831, 1.55)
       if (kind === 'fire') {
         put('spot', x, 0.07, z, 0, 3.6, 1, 3.6, 0xff4400)
         for (let i = -1; i < 2; i++)
@@ -287,6 +356,7 @@ export class View {
         aura(x, 0.98, z, Math.min(f.r, 2.3) * r * 1.65, c)
       }
       if (kind === 'ghost') aura(x, 0.87, z, 2.9 * r, c)
+      if (kind === 'tracer') line(x, z, f.tx, f.tz, 1.35, 0.075, c)
       if (kind === 'arc') {
         const X = (x + f.tx) / 2 + random() - 0.5,
           Z = (z + f.tz) / 2 + random() - 0.5

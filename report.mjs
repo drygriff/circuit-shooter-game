@@ -46,7 +46,7 @@ function describe(rows, key) {
     withoutLongest: round(quantile(without, 0.5)),
   }
 }
-const direct = ['arc', 'burst', 'delay', 'halo', 'nova', 'trail']
+const direct = ['arc', 'burst', 'delay', 'halo', 'nova', 'trail', 'static', 'backblast']
 function summarizeVersion(runs) {
   const completed = runs.filter((r) => r.outcome === 'death')
   const output = {
@@ -102,7 +102,7 @@ function summarizeVersion(runs) {
       for (const [type, e] of Object.entries(w.enemies)) {
         // Include exposed waves with no attacks, so harmless encounters count.
         attacks[type + '.contact'] ??= {}
-        if (type === 'drone') attacks['drone.bolt'] ??= {}
+        if (['drone', 'warden', 'mortarBot'].includes(type)) attacks[type + '.bolt'] ??= {}
         if (type === 'ram') attacks['ram.charge'] ??= {}
         add(prefix + ' / enemy ' + type, {
           seconds: w.seconds,
@@ -124,11 +124,7 @@ function summarizeVersion(runs) {
           approach: e.approachSeconds,
           taken:
             (w.attacks[type + '.contact']?.damage || 0) +
-            (type === 'ram'
-              ? w.attacks['ram.charge']?.damage || 0
-              : type === 'drone'
-                ? w.attacks['drone.bolt']?.damage || 0
-                : 0),
+            (type === 'ram' ? w.attacks['ram.charge']?.damage || 0 : w.attacks[type + '.bolt']?.damage || 0),
         })
       }
       for (const [type, observed] of Object.entries(attacks)) {
@@ -175,8 +171,10 @@ function summarizeVersion(runs) {
       add(base, totals)
       // Same observed combination, including effects that change timing or radius.
       add(base + ' / build ' + ([...b.active].sort().join('+') || 'stock'), totals)
-      for (const source of ['contact', 'nativeBlast']) {
-        if (source === 'nativeBlast' ? b.blastCapable : b.contactCapable)
+      for (const source of ['contact', 'nativeBlast', 'turret']) {
+        if (
+          source === 'turret' ? b.turretCapable : source === 'nativeBlast' ? b.blastCapable : b.contactCapable
+        )
           add(base + ' / ' + source, { seconds: b.seconds, damage: b.components[source]?.damage || 0 })
       }
       for (const [source, blast] of Object.entries(b.blasts)) {
@@ -191,7 +189,8 @@ function summarizeVersion(runs) {
         if (mod === 'fan') part.branch = b.sideDamage
         if (mod === 'pierce') part.branch = b.pierceDamage
         if (mod === 'mirror') part.erased = b.erased
-        if (mod === 'vac') part.magnetized = b.magnetized
+        if (mod === 'vac') part.magnetized = b.vacChips ?? b.magnetized
+        if (mod === 'harvest') part.magnetized = b.harvestChips
         if (mod === 'frost') part.stunAdded = b.stunAdded
         if (mod === 'bounce') part.pushMetres = b.pushMetres
         if (mod === 'gravity') part.pullMetres = b.pullMetres

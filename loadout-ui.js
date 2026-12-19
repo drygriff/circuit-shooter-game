@@ -14,11 +14,51 @@ function stats(s) {
     ' power</span>' +
     (s.heat ? '<span class="missing">Heat +' + s.heat + '% cycle time</span>' : '') +
     (s.damage ? '' : '<span>No base hit</span>') +
-    (s.kick
-      ? '<span>' + Math.abs(s.kick).toFixed(2) + ' m ' + (s.kick < 0 ? 'recoil' : 'kick') + '</span>'
+    (s.radius || s.turret || s.pulse
+      ? '<span>' +
+        +((s.radius || s.turret || s.pulse) * s.area).toFixed(1) +
+        ' m ' +
+        (s.turret ? 'range' : 'radius') +
+        '</span>'
       : '') +
     '</div>'
   )
+}
+export function catalog(panel, back) {
+  panel.innerHTML = `<div class="catalog"><header><button id="back">Back</button>
+  <button data-list="Equipment">Equipment</button><button data-list="Mod">Mods</button></header>
+  <input id="filter" type="search" aria-label="Search names and effects" placeholder="Search names and effects">
+  <div id="entries"></div></div>`
+  $('back').onclick = back
+  const tabs = panel.querySelectorAll('[data-list]')
+  function show(group) {
+    for (const b of tabs) b.setAttribute('aria-pressed', group === b.dataset.list)
+    const list = Object.values(group === 'Equipment' ? gearById : modById).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    )
+    function filter() {
+      const q = $('filter').value.trim().toLowerCase()
+      $('entries').innerHTML =
+        list
+          .filter((k) => (k.name + ' ' + k.desc + ' ' + (reasons[k.needs] || '')).toLowerCase().includes(q))
+          .map(
+            (k) =>
+              `<article class="${group === 'Mod' ? 'cyan' : ''}">${glyph(k)}<div><b>${k.name}</b><p>${k.desc}</p>${k.type === 'Equipment' ? stats(compile(k.id, [])) : k.needs ? '<div class="requires">' + reasons[k.needs] + '</div>' : ''}</div></article>`,
+          )
+          .join('') || '<p>No matching items.</p>'
+      $('entries').scrollTop = 0
+    }
+    $('filter').oninput = filter
+    filter()
+  }
+  tabs.forEach(
+    (b) =>
+      (b.onclick = () => {
+        $('filter').value = ''
+        show(b.dataset.list)
+      }),
+  )
+  show('Equipment')
 }
 export function slotbar(loadout, held, pressed) {
   $('hotbar').innerHTML = loadout.slots
@@ -215,7 +255,7 @@ export function editor(run, handlers) {
    ${dormant ? '<div class="missing">Dormant • ' + reasons[k.needs] + '</div>' : k.needs ? '<div class="requires">' + reasons[k.needs] + '</div>' : ''}`
     tip.hidden = false
     const r = b.getBoundingClientRect()
-    // Keep all three offers visible while comparing them.
+    // Keep all offers visible while comparing them.
     const bounds = b.closest('.offers')?.getBoundingClientRect() || r
     let left = bounds.right + 14,
       top = r.y + (r.height - tip.offsetHeight) / 2

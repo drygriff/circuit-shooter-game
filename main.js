@@ -1,7 +1,8 @@
 import { tracking, exportHistory } from './history.js'
 let recorder
 import { Run, clamp } from './sim.js'
-import { slotbar, editor } from './loadout-ui.js'
+import { slotbar, editor, catalog } from './loadout-ui.js'
+import { gearById } from './gear.js'
 import { View } from './render.js'
 const $ = (id) => document.getElementById(id)
 const icon = (id) => '<svg><use href="#' + id + '"/></svg>'
@@ -202,7 +203,8 @@ function controls(back) {
     heading('Field manual', 'Controls') +
     '<dl>' +
     binds.map(([n, v]) => '<div><dt>' + n + '</dt><dd><kbd>' + v + '</kbd></dd></div>').join('') +
-    '</dl><p>Hold a key to repeat. Most gear starts on Auto. Dash and Overdrive start manual.<br>Drag to swap gear or transfer mods. New gear replaces the old item and keeps its mods.<br>After three active mods, each extra mod slows that item.<br>Collect blue chips for salvage. Green chips repair hull.<br>Dash follows movement or your aim when standing still.</p><div class="details">Survive as long as you can.</div><div class="stack"><button id="back" class="primary">Back</button></div>'
+    '</dl><p>Hold a key to repeat. All gear starts on Auto except Dash.<br>Drag to swap gear or transfer mods. New gear replaces the old item and keeps its mods.<br>After three active mods, each extra mod slows that item.<br>Collect blue chips for salvage. Green chips repair hull.<br>Dash follows your movement direction. Aim grenades at the landing spot.</p><div class="details">Every minute, hunt the Warden for 24 XP and a repair chip.</div><div class="stack"><button id="catalog">Item index</button><button id="back" class="primary">Back</button></div>'
+  $('catalog').onclick = () => catalog($('panel'), () => controls(back))
   $('back').onclick = () => (back === 'pause' ? pause() : screen('menu'))
 }
 $('guide').onclick = () => {
@@ -254,6 +256,28 @@ function pause() {
   })
 }
 $('halt').onclick = $('manage').onclick = pause
+function debrief() {
+  const totals = new Map()
+  for (const row of run.stats.data.builds) {
+    if (!row.uses) continue
+    const item = totals.get(row.gear) || { name: gearById[row.gear].name, damage: 0, kills: 0 }
+    item.damage += row.damage
+    item.kills += row.kills
+    totals.set(row.gear, item)
+  }
+  const rows = [...totals.values()].sort((a, b) => b.damage - a.damage)
+  const fatal = run.stats.data.fatal
+  const reason = fatal
+    ? 'Final hit • ' +
+      fatal.source.replace('mortarBot', 'gunner').replace('.', ' ') +
+      '  −' +
+      fatal.amount +
+      ' hull'
+    : 'Equipment report'
+  return rows.length
+    ? `<details class="recap"><summary>${reason}</summary><table><thead><tr><th>Equipment</th><th>Damage</th><th>Kills</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${r.name}</td><td>${Math.round(r.damage).toLocaleString()}</td><td>${r.kills}</td></tr>`).join('')}</tbody></table></details>`
+    : ''
+}
 function end(retired = false) {
   recorder.save(run, retired ? 'abandoned' : 'death')
   screen('end')
@@ -274,7 +298,9 @@ function end(retired = false) {
     run.p.level +
     '</p><div class="details">' +
     (record ? 'New best time' : 'Best time &nbsp; ' + clock(best)) +
-    '</div><div class="stack"><button class="primary" id="retry">' +
+    '</div>' +
+    debrief() +
+    '<div class="stack"><button class="primary" id="retry">' +
     icon('play') +
     'Run again</button><button id="homeButton">Main menu</button></div>'
   $('retry').onclick = start
@@ -289,6 +315,9 @@ function hud() {
   label('time', clock(run.time))
   label('score', run.kills)
   label('wave', 'Wave ' + String(run.wave).padStart(2, '0'))
+  const boss = run.bots.find((e) => e.type === 'warden' && e.hp > 0)
+  $('boss').hidden = !boss
+  if (boss) $('bossHull').style.transform = 'scaleX(' + boss.hp / boss.max + ')'
   label('level', p.level)
   label('hp', p.hp)
   label('max', '/ ' + p.max)
@@ -306,14 +335,17 @@ function hud() {
         : 'WASD move   /   Mouse aim   /   Shift dash   /   Tab loadout'
       : run.time < 10 && p.level === 1
         ? 'Collect blue chips to level up'
-        : run.time % 30 > 27
-          ? 'Incoming swarm'
-          : '',
+        : run.nextBoss - run.time < 3
+          ? 'Warden inbound'
+          : run.time % 30 > 23
+            ? 'Swarm active'
+            : '',
   )
 }
 addEventListener('keydown', (e) => {
   if (e.repeat) return
   const key = e.code
+  if (e.target.id === 'filter' && key !== 'Escape') return
   if (e.shiftKey && key === 'F8') {
     e.preventDefault()
     if (mode === 'play') pause()
@@ -412,6 +444,7 @@ function loop(now) {
     held: keys,
     pressed,
     aim: view.aim(run.p, mouse.x, mouse.y),
+    range: view.range,
   }
   lag += dt
   while (lag >= 1 / 60) {
