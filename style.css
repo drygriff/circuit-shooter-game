@@ -792,6 +792,14 @@ body[data-mode='pause'] nav {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.bindrow button.auto-key {
+  color: #929ca6;
+  border-color: #46505a;
+  background: #20272d;
+}
+.bindrow button.auto-key:is(:hover, :focus-visible) {
+  border-color: #abb6c1;
+}
 .socket {
   position: relative;
 }

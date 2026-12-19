@@ -79,7 +79,7 @@ class Routes {
   }
 }
 export class Run {
-  constructor(sound = () => {}, stats = null, autoGear) {
+  constructor(sound = () => {}, stats = null) {
     this.stats = stats
     this.sound = sound
     this.time = this.kills = this.spawnDebt = this.id = this.shake = this.shot = this.stride = 0
@@ -109,7 +109,7 @@ export class Run {
     this.nextStrike = 30
 
     this.routes = new Routes()
-    this.loadout = new Loadout(autoGear)
+    this.loadout = new Loadout()
     this.centres = []
     this.choices = []
     this.wave = 1

@@ -320,8 +320,7 @@ export const keyName = (k) =>
   })[k] || k.replace(/^(Key|Digit)/, '')
 export const cadence = (s) => (s.cycle < 0.5 ? (1 / s.cycle).toFixed(1) + '/s' : +s.cycle.toFixed(2) + 's')
 export class Loadout {
-  constructor(autoGear = new Set()) {
-    this.autoGear = autoGear
+  constructor() {
     this.slots = []
     this.items = new Map()
     this.owners = new Map()
@@ -337,8 +336,6 @@ export class Loadout {
     const item = this.items.get(id)
     if (!item) return
     item.auto = enabled
-    if (enabled) this.autoGear.add(id)
-    else this.autoGear.delete(id)
   }
   // Replacement keeps the mods and cooldown progress. Auto follows the equipment.
   add(id, target = this.slots.findIndex((s) => !s.id)) {
@@ -350,7 +347,7 @@ export class Loadout {
     const cd = old ? (old.cd / old.spec.cycle) * spec.cycle : 0
     if (old) this.items.delete(slot.id)
     for (const key of keys) this.owners.set(key, id)
-    this.items.set(id, { spec, mods: keys, cd, auto: this.autoGear.has(id) })
+    this.items.set(id, { spec, mods: keys, cd, auto: !gearById[id].travel })
     slot.id = id
     return true
   }

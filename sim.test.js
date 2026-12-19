@@ -166,6 +166,7 @@ test('all item and mod combinations resolve and simulate without invalid coordin
   for (const gear of equipment)
     for (const mod of mods) {
       const g = empty()
+      g.loadout.setAuto('rifle', false)
       g.spawn('ram', 4, 0)
       g.reindex()
       g.activate(compile(gear.id, [mod.id]), 0, 0)
@@ -272,16 +273,18 @@ test('dormant mods only generate heat when their effects become available', () =
   l.discard('halo')
   assert.equal(relay.spec.heat, 0)
 })
-test('Auto follows a reacquired item, including after a new run', () => {
-  const prefs = new Set()
-  const l = new Loadout(prefs)
-  l.setAuto('rifle', true)
-  l.add('saw', 0)
-  assert.equal(l.items.get('saw').auto, false)
+test('pickup defaults reset on replacement and retry, with manual movement gear', () => {
+  for (const gear of equipment) {
+    const l = new Loadout()
+    if (!l.items.has(gear.id)) l.add(gear.id, 0)
+    assert.equal(l.items.get(gear.id).auto, !['dash', 'stride'].includes(gear.id))
+  }
+  const l = new Loadout()
+  l.setAuto('rifle', false)
+  l.install('arc', 'rifle')
+  l.equip(1, 'rifle')
+  assert.equal(l.items.get('rifle').auto, false)
+  l.add('saw', 1)
   l.add('rifle', 1)
   assert.equal(l.items.get('rifle').auto, true)
-  const next = new Loadout(prefs)
-  assert.equal(next.items.get('rifle').auto, true)
-  next.setAuto('rifle', false)
-  assert.equal(new Loadout(prefs).items.get('rifle').auto, false)
 })

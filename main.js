@@ -1,6 +1,5 @@
 import { tracking, exportHistory } from './history.js'
 let recorder
-import { equipment } from './gear.js'
 import { Run, clamp } from './sim.js'
 import { slotbar, editor } from './loadout-ui.js'
 import { View } from './render.js'
@@ -18,7 +17,6 @@ function save(key, value) {
     localStorage.setItem('dc-' + key, value)
   } catch {}
 }
-const autoGear = new Set(equipment.filter(({ id }) => read('auto-' + id) === 'true').map(({ id }) => id))
 let best = Number(read('best')) || 0,
   muted = read('mute') === 'true',
   ac
@@ -204,7 +202,7 @@ function controls(back) {
     heading('Field manual', 'Controls') +
     '<dl>' +
     binds.map(([n, v]) => '<div><dt>' + n + '</dt><dd><kbd>' + v + '</kbd></dd></div>').join('') +
-    '</dl><p>Hold a key to repeat. Auto is remembered for each item across runs.<br>Drag to swap gear or transfer mods. New gear replaces the old item and keeps its mods.<br>After three active mods, each extra mod slows that item.<br>Collect blue chips for salvage. Green chips repair hull.<br>Dash follows movement or your aim when standing still.</p><div class="details">Survive as long as you can.</div><div class="stack"><button id="back" class="primary">Back</button></div>'
+    '</dl><p>Hold a key to repeat. Most gear starts on Auto. Dash and Overdrive start manual.<br>Drag to swap gear or transfer mods. New gear replaces the old item and keeps its mods.<br>After three active mods, each extra mod slows that item.<br>Collect blue chips for salvage. Green chips repair hull.<br>Dash follows movement or your aim when standing still.</p><div class="details">Survive as long as you can.</div><div class="stack"><button id="back" class="primary">Back</button></div>'
   $('back').onclick = () => (back === 'pause' ? pause() : screen('menu'))
 }
 $('guide').onclick = () => {
@@ -225,7 +223,7 @@ function start() {
     return
   }
   recorder = tracking()
-  run = new Run(sound, recorder.stats, autoGear)
+  run = new Run(sound, recorder.stats)
   resetInput()
   count = sample = 0
   view.quality = 1
@@ -249,7 +247,6 @@ function pause() {
   recorder.save(run)
   capture = editor(run, {
     sound,
-    saveAuto: (id, enabled) => save('auto-' + id, enabled),
     done: pause,
     resume,
     help: () => controls('pause'),
@@ -306,7 +303,7 @@ function hud() {
     run.time < 5
       ? touch
         ? 'Drag to aim • Hold slot to use'
-        : 'WASD move   /   Hold click to fire   /   Shift dash   /   Tab loadout'
+        : 'WASD move   /   Mouse aim   /   Shift dash   /   Tab loadout'
       : run.time < 10 && p.level === 1
         ? 'Collect blue chips to level up'
         : run.time % 30 > 27

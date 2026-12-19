@@ -97,9 +97,9 @@ export function editor(run, handlers) {
   function column(slot, i) {
     const a = items.get(slot.id)
     return `<div class="lane" data-lane="${i}" role="group" aria-label="Slot ${i + 1}">
-    <div class="bindrow"><span>${num(i)}</span><button data-bind="${i}" title="Change binding" aria-label="Bind slot ${i + 1}">${listening === i ? '…' : keyName(slot.key)}</button></div>
+    <div class="bindrow"><span>${num(i)}</span><button class="${a?.auto && listening !== i ? 'auto-key' : ''}" data-bind="${i}" title="Change binding" aria-label="Bind slot ${i + 1}">${listening === i ? '…' : keyName(slot.key)}</button></div>
     <div class="socket">${a ? tile(slot.id) : '<div class="vacant">+</div>'}</div>
-    <button class="automatic" data-auto="${i}" aria-pressed="${a?.auto ?? false}" ${a ? '' : 'disabled'} title="${a ? 'Repeat whenever ready. Saved for ' + a.spec.name + ' across runs.' : 'Equip an item first'}" aria-label="Auto for ${a?.spec.name || 'empty slot'}"><em></em>Auto</button>
+    <button class="automatic" data-auto="${i}" aria-pressed="${a?.auto ?? false}" ${a ? '' : 'disabled'} title="${a ? 'Repeat whenever ready' : 'Equip an item first'}" aria-label="Auto for ${a?.spec.name || 'empty slot'}"><em></em>Auto</button>
     <div class="meter">${meter(a?.spec)}</div>
     <div class="chain ${a?.mods.length >= 3 ? 'many' : ''}">${a ? a.mods.map((id) => tile(id)).join('') : ''}${a ? '<div class="vacant">+</div>' : ''}</div>
   </div>`
@@ -160,7 +160,6 @@ export function editor(run, handlers) {
           const id = slots[b.dataset.auto].id
           const enabled = !items.get(id).auto
           loadout.setAuto(id, enabled)
-          handlers.saveAuto(id, enabled)
           render()
         }),
     )

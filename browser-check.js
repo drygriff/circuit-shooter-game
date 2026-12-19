@@ -47,6 +47,7 @@ try {
   await page.mouse.move(1100, 360)
   await page.waitForFunction(() => Math.cos(test.g.p.angle) > 0.95)
   await page.evaluate(() => {
+    test.g.loadout.setAuto('rifle', false)
     test.g.p.ifr = 180
     test.g.bots.length = 0
   })
@@ -102,7 +103,7 @@ try {
   await snap('fit')
   await drag('.offers .machine', lane(2))
   await page.waitForSelector('#resume')
-  await page.click('[data-bind="1"]')
+  await page.click('[data-bind="1"].auto-key')
   await page.keyboard.press('KeyF')
   await page.waitForFunction(
     () =>
@@ -154,7 +155,7 @@ try {
     const l = g.loadout
     l.install('fan', 'rifle')
     l.install('echo', 'rifle')
-    // Force the stress loadout without changing saved preferences.
+    // Force the stress loadout for the horde test.
     for (const item of l.items.values()) item.auto = true
     for (let i = 0; i < 30; i++)
       g.spawn(['spider', 'ram', 'hound', 'drone', 'walker'][i % 5], 7 + Math.random() * 9)
@@ -221,8 +222,8 @@ try {
   await page.click('[data-auto="0"][aria-pressed="true"]')
   await page.reload()
   await page.click('#start')
-  await page.waitForFunction(() => !test.g.loadout.items.get('rifle').auto)
-  console.log('Verified Auto after swaps, rebind, retry and reload in both directions')
+  await page.waitForFunction(() => test.g.loadout.items.get('rifle').auto)
+  console.log('Verified Auto after swaps, rebind, retry and reload defaults')
   // Exercise the launcher with an isolated browser profile and disposable directory.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dead-circuit-chrome-'))
   const server = serve(() => fs.readFileSync('qa/test.html', 'utf8'), dir, 0)

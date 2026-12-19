@@ -6,11 +6,11 @@ An endless top-down 3D survival game. Open `Dead Circuit.html` from the export f
 
 ## Local balance logs
 
-See [BALANCE.md](BALANCE.md) for recording options, reading the data and safeguards for balance reviews. Use `npm run balance` here to summarize logs from development and the 0.5.0 and 0.5.1 exports. Gameplay never reads the report.
+See [BALANCE.md](BALANCE.md) for recording options, reading the data and safeguards for balance reviews. Use `npm run balance` here to summarize logs from development and the 0.5.0, 0.5.1 and 0.5.2 exports. Gameplay never reads the report.
 
 ## Play
 
-You start each run with two slots. Your aim always follows the mouse. Hold left click to fire the carbine. Hold left Shift to dash whenever ready. Dash follows movement or, when stationary, the cursor.
+You start each run with two slots. Your aim always follows the mouse. The carbine fires automatically. Hold left Shift to dash whenever ready. Dash follows movement or, when stationary, the cursor.
 
 | Action | Input |
 | --- | --- |
@@ -27,7 +27,7 @@ Blue chips earn salvage. Green chips also repair hull. Additional slots unlock a
 
 ## Loadout
 
-Each column holds one orange equipment icon and a stack of cyan mods. Hover over an icon for its description and stats. Click the key at the top of any column to rebind it. Multiple slots can share a control. Movement and pause keys are reserved. **Auto** repeats the equipment whenever ready. The browser remembers each equipment type’s setting across runs and reloads. Rebinding a key leaves Auto unchanged.
+Each column holds one orange equipment icon and a stack of cyan mods. Hover over an icon for its description and stats. Click the key at the top of any column to rebind it. Multiple slots can share a control. Movement and pause keys are reserved. **Auto** repeats the equipment whenever ready. Each pickup starts on Auto except Dash and Overdrive. Grey keys remain editable. Rebinding a key leaves Auto unchanged.
 
 Leveling opens this board with three salvage choices. While supplies last, at least two are mods. You can rearrange equipment both before and after picking. Drag a reward to a column or **Skip** to repair up to 20 extra hull. Either choice leaves you paused until you resume.
 
